@@ -43,9 +43,13 @@ $env:TraversalDirectory__ManagementApiKey = "replace-with-a-long-random-key"
 dotnet run --project src/OpenNet.Server/OpenNet.Server/OpenNet.Server.csproj --urls http://0.0.0.0:5090
 ```
 
-当前初始化器使用 `EnsureCreatedAsync`，适合首次测试和空数据库。正式生产环境在
-模型开始演进后应改用经过审查的 EF Core migrations/SQL 脚本，不能在已有
-`EnsureCreated` 数据库上直接混用 migrations。
+MySQL 模式下，内容目录默认复用 `ConnectionStrings__TraversalDirectory`。
+要使用独立的内容目录数据库，设置 `ConnectionStrings__ContentDirectory` 并为该数据库
+配置相应权限。两个连接串都必须包含 `Database`。
+
+从只有探测节点目录的版本升级时，服务会在现有 MySQL 数据库中补建内容目录的
+表和索引，保留原有节点数据。应用账号需要有补建表和索引的权限。表结构变更
+仍需通过数据库迁移处理。
 
 ## Docker Compose
 

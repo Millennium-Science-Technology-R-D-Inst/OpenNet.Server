@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MySql.Data.MySqlClient;
 using OpenNet.Server.Application;
 using OpenNet.Server.Infrastructure;
 using OpenNet.Server.Options;
@@ -30,21 +31,21 @@ public static class Program
                 "Every update package and mirror must satisfy the update catalog schema.")
             .ValidateOnStart();
 
-        string connectionString = builder.Configuration.GetConnectionString("TraversalDirectory")
-            ?? "Data Source=opennet-server.db";
         string databaseProvider =
             builder.Configuration["DatabaseProvider"] ?? "Sqlite";
+        bool useMySql = databaseProvider.Equals("MySql", StringComparison.OrdinalIgnoreCase);
+        string? traversalConnection = builder.Configuration.GetConnectionString("TraversalDirectory");
+        string? contentConnection = builder.Configuration.GetConnectionString("ContentDirectory");
+
+        string connectionString = useMySql
+            ? GetMySqlConnectionString(traversalConnection, "TraversalDirectory")
+            : traversalConnection ?? "Data Source=opennet-server.db";
+        string contentConnectionString = useMySql
+            ? GetMySqlConnectionString(contentConnection ?? connectionString, "ContentDirectory")
+            : contentConnection ?? "Data Source=opennet-content.db";
 
         builder.Services.AddDbContext<TraversalDbContext>(
             options => ConfigureDatabase(options, databaseProvider, connectionString));
-
-        string? configuredContentConnectionString =
-            builder.Configuration.GetConnectionString("ContentDirectory");
-        string contentConnectionString = configuredContentConnectionString
-            ?? (databaseProvider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase)
-                ? "Data Source=opennet-content.db"
-                : throw new InvalidOperationException(
-                    "ConnectionStrings:ContentDirectory must be configured when DatabaseProvider is MySql."));
         builder.Services.AddDbContext<ContentDirectoryDbContext>(
             options => ConfigureDatabase(options, databaseProvider, contentConnectionString));
         builder.Services.AddScoped<ITraversalServerRepository, TraversalServerRepository>();
@@ -73,6 +74,27 @@ public static class Program
         await TraversalDatabaseInitializer.InitializeAsync(app.Services);
         await ContentDirectoryDatabaseInitializer.InitializeAsync(app.Services);
         await app.RunAsync();
+    }
+
+    private static string GetMySqlConnectionString(string? value, string name)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(new MySqlConnectionStringBuilder(value).Database))
+                {
+                    return value;
+                }
+            }
+            catch (ArgumentException)
+            {
+                // Report the configuration key without exposing the connection string.
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"ConnectionStrings:{name} must be a valid MySQL connection string with Database=<name>.");
     }
 
     private static void ConfigureDatabase(

@@ -15,7 +15,7 @@ public static class TraversalDatabaseInitializer
         TraversalDirectoryOptions options =
             scope.ServiceProvider.GetRequiredService<IOptions<TraversalDirectoryOptions>>().Value;
 
-        await dbContext.Database.EnsureCreatedAsync();
+        await DirectoryDatabaseSchema.EnsureCreatedAsync(dbContext);
 
         foreach (SeedTraversalServerOptions seed in options.SeedServers)
         {

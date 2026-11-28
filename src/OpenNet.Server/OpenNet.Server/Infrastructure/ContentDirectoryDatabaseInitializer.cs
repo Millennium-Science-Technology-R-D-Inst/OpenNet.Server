@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-
 namespace OpenNet.Server.Infrastructure;
 
 public static class ContentDirectoryDatabaseInitializer
@@ -10,6 +8,6 @@ public static class ContentDirectoryDatabaseInitializer
         ContentDirectoryDbContext dbContext =
             scope.ServiceProvider.GetRequiredService<ContentDirectoryDbContext>();
 
-        await dbContext.Database.EnsureCreatedAsync();
+        await DirectoryDatabaseSchema.EnsureCreatedAsync(dbContext);
     }
 }
